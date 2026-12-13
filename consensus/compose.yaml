@@ -1,0 +1,38 @@
+name: raft-postgres
+
+x-postgres: &postgres
+  image: postgres:16-alpine
+  environment:
+    POSTGRES_DB: raft
+    POSTGRES_USER: raft
+    POSTGRES_PASSWORD: raft-demo
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U raft -d raft"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+
+services:
+  postgres-a:
+    <<: *postgres
+    ports:
+      - "127.0.0.1:55431:5432"
+    volumes:
+      - postgres-a-data:/var/lib/postgresql/data
+  postgres-b:
+    <<: *postgres
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - postgres-b-data:/var/lib/postgresql/data
+  postgres-c:
+    <<: *postgres
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - postgres-c-data:/var/lib/postgresql/data
+
+volumes:
+  postgres-a-data:
+  postgres-b-data:
+  postgres-c-data:

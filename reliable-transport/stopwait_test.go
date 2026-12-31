@@ -21,6 +21,9 @@ func TestStopAndWaitRecoversFromLostDataAndACK(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := sender.Send(make([]byte, MaxPayload+1)); !errors.Is(err, ErrInvalidPacket) {
+		t.Fatalf("oversized send returned %v, want ErrInvalidPacket", err)
+	}
 	receiver := NewReceiver(NewUDPTransport(receiverSocket), relayAddr)
 	delivered := make(chan string, 8)
 	receiverDone := make(chan error, 1)

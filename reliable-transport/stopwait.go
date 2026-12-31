@@ -43,14 +43,15 @@ func (s *Sender) Send(payload []byte) error {
 	if s.next == math.MaxUint64 {
 		return ErrSequenceExhausted
 	}
-	if err := validatePacket(Data, len(payload)); err != nil {
+	packet := Packet{Type: Data, Sequence: s.next, Payload: payload}
+	wire, err := packet.MarshalBinary()
+	if err != nil {
 		return err
 	}
 
-	packet := Packet{Type: Data, Sequence: s.next, Payload: payload}
 	defer s.transport.setReadDeadline(time.Time{})
 	for {
-		if err := s.transport.SendPacket(packet, s.peer); err != nil {
+		if err := s.transport.sendDatagram(wire, s.peer); err != nil {
 			s.failed = fmt.Errorf("send DATA(%d): %w", packet.Sequence, err)
 			return s.failed
 		}

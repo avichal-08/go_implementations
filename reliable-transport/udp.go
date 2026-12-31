@@ -29,7 +29,11 @@ func (t *UDPTransport) SendPacket(packet Packet, to netip.AddrPort) error {
 		return err
 	}
 
-	_, err = t.conn.WriteToUDPAddrPort(wire, to)
+	return t.sendDatagram(wire, to)
+}
+
+func (t *UDPTransport) sendDatagram(wire []byte, to netip.AddrPort) error {
+	_, err := t.conn.WriteToUDPAddrPort(wire, to)
 	return err
 }
 

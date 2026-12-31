@@ -39,6 +39,8 @@ func TestStopAndWaitRecoversFromLostDataAndACK(t *testing.T) {
 		senderDone <- sender.Send([]byte("second"))
 	}()
 
+	packetNames := map[PacketType]string{Data: "DATA", Ack: "ACK"}
+	peerNames := map[netip.AddrPort]string{senderAddr: "sender", receiverAddr: "receiver"}
 	read := func(from netip.AddrPort, kind PacketType, sequence uint64, payload string) Packet {
 		t.Helper()
 		packet, source, err := relay.ReceivePacket()
@@ -48,6 +50,7 @@ func TestStopAndWaitRecoversFromLostDataAndACK(t *testing.T) {
 		if source != from || packet.Type != kind || packet.Sequence != sequence || string(packet.Payload) != payload {
 			t.Fatalf("received %+v from %v, want type %d sequence %d payload %q from %v", packet, source, kind, sequence, payload, from)
 		}
+		t.Logf("relay received %s(%d) from %s, payload=%q", packetNames[kind], sequence, peerNames[source], packet.Payload)
 		return packet
 	}
 	forward := func(packet Packet, to netip.AddrPort) {
@@ -55,24 +58,33 @@ func TestStopAndWaitRecoversFromLostDataAndACK(t *testing.T) {
 		if err := relay.SendPacket(packet, to); err != nil {
 			t.Fatal(err)
 		}
+		t.Logf("relay forwarded %s(%d) to %s", packetNames[packet.Type], packet.Sequence, peerNames[to])
 	}
 
-	read(senderAddr, Data, 0, "first") // drop the first data packet.
+	read(senderAddr, Data, 0, "first")
+	t.Log("relay dropped the first DATA(0)")
 
-	// hold the first retry past its timeout and inject a future packet.
 	delayed := read(senderAddr, Data, 0, "first")
+	t.Log("relay held the first retry of DATA(0) and injected an out-of-order DATA(1)")
 	forward(Packet{Type: Data, Sequence: 1, Payload: []byte("too early")}, receiverAddr)
-	forward(read(senderAddr, Data, 0, "first"), receiverAddr)
-	read(receiverAddr, Ack, 0, "") // drop this ack.
+	retry := read(senderAddr, Data, 0, "first")
+	t.Log("sender retried DATA(0) while the previous attempt was held")
+	forward(retry, receiverAddr)
+	read(receiverAddr, Ack, 0, "")
+	t.Log("relay dropped the first ACK(0)")
 
-	forward(read(senderAddr, Data, 0, "first"), receiverAddr)
+	retry = read(senderAddr, Data, 0, "first")
+	t.Log("sender retried DATA(0) after the lost ACK")
+	forward(retry, receiverAddr)
 	forward(read(receiverAddr, Ack, 0, ""), senderAddr)
 	read(senderAddr, Data, 1, "second")
+	t.Log("relay dropped the first DATA(1) and released the delayed DATA(0)")
 
-	// release the delayed copy while the second send is waiting for its ack.
 	forward(delayed, receiverAddr)
 	forward(read(receiverAddr, Ack, 0, ""), senderAddr)
-	forward(read(senderAddr, Data, 1, "second"), receiverAddr)
+	retry = read(senderAddr, Data, 1, "second")
+	t.Log("sender retried DATA(1) after receiving stale ACK(0)")
+	forward(retry, receiverAddr)
 	forward(read(receiverAddr, Ack, 1, ""), senderAddr)
 
 	select {
@@ -104,4 +116,5 @@ func TestStopAndWaitRecoversFromLostDataAndACK(t *testing.T) {
 	if len(messages) != 2 || messages[0] != "first" || messages[1] != "second" {
 		t.Fatalf("delivered %q, want [first second]", messages)
 	}
+	t.Logf("application delivered %q in order, once each", messages)
 }

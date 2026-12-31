@@ -21,7 +21,7 @@ const (
 
 var ErrInvalidPacket = errors.New("invalid transport packet")
 
-// wire layout: one type byte, eight big-endian sequence bytes, then the data payload.
+// wire layout: one type byte, eight big-endian sequence bytes, then the data payload
 type Packet struct {
 	Type     PacketType
 	Sequence uint64
@@ -40,7 +40,7 @@ func (p Packet) MarshalBinary() ([]byte, error) {
 	return wire, nil
 }
 
-// copy the payload so it survives reuse of the receive buffer.
+// copy the payload so it survives reuse of the receive buffer
 func ParsePacket(wire []byte) (Packet, error) {
 	if len(wire) < headerSize {
 		return Packet{}, fmt.Errorf("%w: datagram is shorter than the %d-byte header", ErrInvalidPacket, headerSize)

@@ -10,10 +10,10 @@ import (
 	"time"
 )
 
-// reserve the last sequence number so neither counter can wrap.
+// reserve the last sequence number so neither counter can wrap
 var ErrSequenceExhausted = errors.New("stop-and-wait sequence numbers exhausted")
 
-// the sender owns reads and read deadlines on its transport.
+// the sender owns reads and read deadlines on its transport
 type Sender struct {
 	transport *UDPTransport
 	peer      netip.AddrPort
@@ -31,8 +31,7 @@ func NewSender(transport *UDPTransport, peer netip.AddrPort, timeout time.Durati
 	return &Sender{transport: transport, peer: peer, timeout: timeout}, nil
 }
 
-// keep the payload unchanged until this call returns. close the socket to
-// interrupt retries.
+// keep the payload unchanged until this call returns, close the socket to interrupt retries
 func (s *Sender) Send(payload []byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -61,7 +60,7 @@ func (s *Sender) Send(payload []byte) error {
 			continue
 		}
 		if err != nil {
-			// the peer may have accepted this sequence number already.
+			// the peer may have accepted this sequence number already
 			s.failed = fmt.Errorf("wait for ACK(%d): %w", packet.Sequence, err)
 			return s.failed
 		}
@@ -100,8 +99,8 @@ func NewReceiver(transport *UDPTransport, peer netip.AddrPort) *Receiver {
 	return &Receiver{transport: transport, peer: peer}
 }
 
-// return nil from deliver only after accepting the message. keep the receiver
-// running after delivery so it can resend a lost ack.
+// return nil from deliver only after accepting the message, keep the receiver
+// running after delivery so it can resend a lost ack
 func (r *Receiver) Run(deliver func([]byte) error) error {
 	for {
 		packet, from, err := r.transport.ReceivePacket()

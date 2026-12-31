@@ -6,15 +6,14 @@ import (
 	"time"
 )
 
-// use one reader per socket. sends can run concurrently with reads.
+// use one reader per socket, sends can run concurrently with reads
 type UDPTransport struct {
 	conn *net.UDPConn
-	// read the full datagram so oversized packets produce a format error even
-	// on systems that report truncation as a socket error.
+	// read the full datagram so oversized packets produce a format error even on systems that report truncation as a socket error
 	readBuffer [1 << 16]byte
 }
 
-// pass an unconnected socket. the caller owns it.
+// pass an unconnected socket, the caller owns it
 func NewUDPTransport(conn *net.UDPConn) *UDPTransport {
 	return &UDPTransport{conn: conn}
 }
